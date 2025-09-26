@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Inventario Electrónicos</title>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      margin: 20px; 
+      background: #f8f9fa;
+    }
+    h1 { 
+      color: #2c3e50; 
+      text-align: center; 
+    }
+    input, button { 
+      margin: 5px; 
+      padding: 8px; 
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    button {
+      cursor: pointer;
+      background: #3498db;
+      color: white;
+      border: none;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+    table { 
+      border-collapse: collapse; 
+      width: 100%; 
+      margin-top: 20px; 
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    th, td { 
+      border: 1px solid #ddd; 
+      padding: 10px; 
+      text-align: center; 
+    }
+    th { 
+      background: #34495e; 
+      color: white; 
+    }
+    .acciones button {
+      margin: 2px;
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+    .acciones .editar { background: #f39c12; }
+    .acciones .editar:hover { background: #e67e22; }
+    .acciones .eliminar { background: #e74c3c; }
+    .acciones .eliminar:hover { background: #c0392b; }
+    img {
+      width: 150px;
+      height: 150px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #ddd;
+    }
+    .formulario {
+      background: #fff;
+      padding: 15px;
+      margin-top: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .preview {
+      margin-top: 10px;
+      text-align: center;
+    }
+    .preview img {
+      max-width: 200px;
+      max-height: 200px;
+    }
+  </style>
+</head>
+<body>
+  <h1>📦 Inventario de Productos Electrónicos</h1>
+
+  <div class="formulario">
+    <h2>Agregar producto</h2>
+    <input type="text" id="nombre" placeholder="Nombre">
+    <input type="number" id="precio" placeholder="Precio">
+    <input type="number" id="stock" placeholder="Stock">
+    <input type="text" id="imagen" placeholder="Imagen (URL)" oninput="mostrarPreview('imagen','previewAgregar')">
+    <div class="preview" id="previewAgregar"></div>
+    <button onclick="agregarProducto()">Agregar</button>
+  </div>
+
+  <div class="formulario" id="formEditar" style="display:none;">
+    <h2>Editar producto</h2>
+    <input type="hidden" id="editId">
+    <input type="text" id="editNombre" placeholder="Nombre">
+    <input type="number" id="editPrecio" placeholder="Precio">
+    <input type="number" id="editStock" placeholder="Stock">
+    <input type="text" id="editImagen" placeholder="Imagen (URL)" oninput="mostrarPreview('editImagen','previewEditar')">
+    <div class="preview" id="previewEditar"></div>
+    <button onclick="guardarEdicion()">Guardar cambios</button>
+    <button onclick="cancelarEdicion()" style="background:#7f8c8d;">Cancelar</button>
+  </div>
+
+  <h2>Lista de productos</h2>
+  <table id="tabla">
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Imagen</th><th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const API_URL = '/productos';
+
+    async function cargarProductos() {
+      const res = await fetch(API_URL);
+      const productos = await res.json();
+      const tbody = document.querySelector("#tabla tbody");
+      tbody.innerHTML = "";
+      productos.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.id}</td>
+            <td>${p.nombre}</td>
+            <td>$${p.precio}</td>
+            <td>${p.stock}</td>
+            <td><img src="${p.imagen || 'https://via.placeholder.com/150'}" alt="imagen"></td>
+            <td class="acciones">
+              <button class="editar" onclick="cargarFormularioEditar(${p.id}, '${p.nombre}', ${p.precio}, ${p.stock}, '${p.imagen}')">✏️ Editar</button>
+              <button class="eliminar" onclick="eliminarProducto(${p.id})">🗑️ Eliminar</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    async function agregarProducto() {
+      const nombre = document.getElementById("nombre").value;
+      const precio = document.getElementById("precio").value;
+      const stock = document.getElementById("stock").value;
+      const imagen = document.getElementById("imagen").value;
+
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre, precio, stock, imagen })
+      });
+
+      // 👉 Limpiar campos del formulario después de agregar
+      document.getElementById("nombre").value = "";
+      document.getElementById("precio").value = "";
+      document.getElementById("stock").value = "";
+      document.getElementById("imagen").value = "";
+      document.getElementById("previewAgregar").innerHTML = "";
+
+      cargarProductos();
+    }
+
+    async function eliminarProducto(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      cargarProductos();
+    }
+
+    function cargarFormularioEditar(id, nombre, precio, stock, imagen) {
+      document.getElementById("formEditar").style.display = "block";
+      document.getElementById("editId").value = id;
+      document.getElementById("editNombre").value = nombre;
+      document.getElementById("editPrecio").value = precio;
+      document.getElementById("editStock").value = stock;
+      document.getElementById("editImagen").value = imagen;
+      mostrarPreview('editImagen','previewEditar');
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    function cancelarEdicion() {
+      document.getElementById("formEditar").style.display = "none";
+      document.getElementById("previewEditar").innerHTML = "";
+    }
+
+    async function guardarEdicion() {
+      const id = document.getElementById("editId").value;
+      const nombre = document.getElementById("editNombre").value;
+      const precio = document.getElementById("editPrecio").value;
+      const stock = document.getElementById("editStock").value;
+      const imagen = document.getElementById("editImagen").value;
+
+      await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre, precio, stock, imagen })
+      });
+
+      document.getElementById("formEditar").style.display = "none";
+      document.getElementById("previewEditar").innerHTML = "";
+      cargarProductos();
+    }
+
+    function mostrarPreview(inputId, previewId) {
+      const url = document.getElementById(inputId).value;
+      const preview = document.getElementById(previewId);
+      if (url) {
+        preview.innerHTML = `<img src="${url}" alt="preview">`;
+      } else {
+        preview.innerHTML = "";
+      }
+    }
+
+    cargarProductos();
+  </script>
+</body>
+</html>
